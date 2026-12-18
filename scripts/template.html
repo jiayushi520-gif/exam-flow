@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Exam Flow</title>
 <style>body{max-width:720px;margin:6vh auto;padding:16px;background:#f2f6f5;color:#163834;font:17px/1.7 system-ui}article{background:white;padding:24px;border-radius:20px}button,select,label{display:inline-block;padding:10px;border:1px solid #abc;border-radius:10px;background:white;margin:4px;cursor:pointer;font:inherit}label{display:block}button:hover{color:white;background:#165e55}pre,h2{white-space:pre-wrap;font:inherit}h2{font-size:22px;font-weight:bold}</style>
-<h1>Exam Flow</h1><select id=chapter onchange="start()"></select><button onclick="start()">顺序练习</button><button onclick="start(1)">错题重练</button><button onclick="start(2)">随机抽测</button>
+<h1>Exam Flow</h1><a href="recall.html">分点默写 · Anki · 日历</a><br><select id=chapter onchange="start()"></select><button onclick="start()">顺序练习</button><button onclick="start(1)">错题重练</button><button onclick="start(2)">随机抽测</button>
 <p id=stats></p><article><h2 id=title></h2><div id=opts></div><button id=check onclick="checkAnswer()">核对答案</button><pre id=answer></pre><div id=self hidden><button onclick="mark(false)">漏答</button><button onclick="mark(true)">掌握</button></div><button id=next onclick="show(++pos)">下一题</button></article><small id=notice>错题保存在当前浏览器。抽测最多 10 题。</small>
 <script>
 const data=BANK_DATA,key='exam-BANK_ID',el=id=>document.getElementById(id)

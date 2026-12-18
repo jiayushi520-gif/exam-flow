@@ -3,6 +3,7 @@ from pathlib import Path
 
 def build(src,dest):
     data=json.loads(Path(src).read_text(encoding='utf8'))
+    name=(data.get("name") if isinstance(data,dict) else None) or Path(src).stem
     if isinstance(data,dict):
         data=data['rows']
     bank={}
@@ -38,6 +39,14 @@ def build(src,dest):
             if o: continue
             writer.writerow([html.escape(x).replace('\n','<br>') for x in (q,a)])
             w.write(f'{i}. {q}\n'+'________________\n'*len(a.splitlines())+'自评 ____  漏点 ____\n\n')
+    root=Path(__file__).parent
+    questions=[[q,a,f'Q{i}',len(a.splitlines())] for i,(q,opts,a,*_) in enumerate(bank.values(),1) if not opts]
+    payload=json.dumps({name:questions},ensure_ascii=False).replace('<',r'\u003c')
+    page=(root/'recall.html').read_text(encoding='utf8').replace('bank=BANK','bank='+payload,1)
+    scripts=[(root/'vendor'/file).read_text(encoding='utf8') for file in ('sql-asm.js','fflate.js')]
+    scripts.append((root/'deck.js').read_text(encoding='utf8').replace('EMPTY_DB',(root/'empty-db.b64').read_text().strip()))
+    for_script=''.join('<script>'+js.replace('</script',r'<\/script')+'\n</script>' for js in scripts)
+    (out/'recall.html').write_text(page.replace('</html>',for_script+'</html>'),encoding='utf8')
     print(len(bank),'题，合并',len(data)-len(bank),'条')
 
 if __name__=='__main__':

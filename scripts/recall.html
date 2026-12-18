@@ -1,0 +1,116 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Exam Flow · 复习工作台</title>
+<style>
+body{margin:auto;max-width:840px;padding:5vw;background:#f3f5ef;color:#183732;font:16px/1.7 system-ui}header{letter-spacing:2px;color:#367368}article,details{background:white;padding:clamp(16px,4vw,34px);border-radius:20px;margin:18px 0}button,select,input{font:inherit;border:1px solid #ccd9d3;border-radius:10px;background:white;color:inherit;padding:8px 12px;margin:4px 2px;max-width:100%;cursor:pointer}button:hover,.main{background:#135b4d;color:white}textarea{font:inherit;width:100%;padding:14px;box-sizing:border-box;border:1px solid #b6cfc6;border-radius:12px}pre{white-space:pre-wrap;font:inherit;background:#eff7f2;padding:16px}small,summary{color:#42736a}summary{cursor:pointer}progress{width:100%;accent-color:#16725c}h2{font-size:21px}a{color:#135b4d}
+</style>
+<header>EXAM FLOW　/　期末复习</header><h1>闭卷练习</h1>
+<select id=c onchange="start()"></select><select id=m onchange="start()"><option>全部题目</option><option>尚未自测</option><option>漏答与需提示</option><option>随机模拟 · 3 题</option></select>
+<button onclick="start()">重新组题</button>
+<div id=stats></div><progress id=bar></progress>
+<article>
+<div id=tip></div><h2 id=q></h2>
+<div id=body>
+<b id=cnt></b>　<small>按复习提纲分点，数量可调</small><div id=points></div><button onclick="resizePoints(1)">＋ 加一点</button><button onclick="resizePoints(-1)">− 减空行</button>
+<button onclick="again()">重新默写</button><small id=state></small>
+<button class=main onclick="$('result').hidden=false">翻面核对</button>
+<div hidden id=result><details><summary>查看上一轮默写</summary><pre id=previous></pre></details><pre id=a></pre>本次自评　
+<button onclick="rate(1)">× 漏答</button><button onclick="rate(2)">△ 需提示</button><button class=main onclick="rate(3)">✓ 独立答出</button></div>
+<p><button onclick="move(-1)">上一题</button><button onclick="move(1)">跳过</button></p></div>
+<button onclick="$('m').selectedIndex=2;start()">只重练薄弱题</button>
+</article>
+<details open><summary>把当前这一组带到备忘录、Anki 和日历</summary>
+<p id=scope></p>
+<button onclick="out(false)">下载默写母版</button><button class=main onclick="downloadDeck(this)">下载 Anki 牌组 (.apkg)</button><p id=downloadmsg role=status></p><button onclick="out(true)">下载双面卡 TXT</button>
+<p>选择下一次默写时间（北京时间）</p><input id=time type=datetime-local><button onclick="cal()">下载日历文件 (.ics)</button>
+<p><small>日程长 25 分钟，提前 10 分钟提醒。下载后打开 .ics，选择目标日历并确认添加。网页不会自动写入日历。<br>母版粘贴到备忘录后，保留空白原件，每次复制一份。仅 TXT 导入选基础型、制表符分隔并允许 HTML。已使用同题 APKG 时跳过 TXT 导入。</small></p></details>
+<details><summary>新增课程 · 从刷题系统题库导入</summary>
+<p>选择含 name 和 rows 的 JSON。提取简答、论述、案例分析和名词解释，使用题目、答案字段。相同题干合并，答案冲突的题目暂不收录。导入仅本次打开有效，保留原文件即可重新加载。</p>
+<input type=file accept=".json" onchange="loadFile(this)"><pre id=report></pre></details>
+<p id=warn></p><small>自评仅存在当前浏览器。答案及空行数供复习参考。<a href="index.html">返回网页刷题系统</a>（需与原文件同目录）</small>
+<script>
+const bank=BANK,$=id=>document.getElementById(id),key='examflow-review1'
+let scores={},list=[],pos=0
+try{scores=JSON.parse(localStorage.getItem(key)||'{}')}catch{$('warn').textContent='无法读取本地进度'}
+const course=()=>$('c').value,rows=()=>bank[course()],id=r=>JSON.stringify([course(),r[0]]),score=r=>scores[id(r)]||0,weak=r=>[1,2].includes(score(r))
+for(let k of Object.keys(bank))$('c').add(new Option(k,k))
+$('c').selectedIndex=0
+function start(){
+let mode=$('m').selectedIndex
+list=rows().filter(r=>mode===1?!score(r):mode===2?weak(r):true)
+if(mode===3){for(let i=list.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}list=list.slice(0,3)}
+pos=0;show()}
+let drafts={}
+try{drafts=JSON.parse(localStorage.getItem(key+'draft')||'{}')}catch{}
+function stash(){
+try{localStorage.setItem(key+'draft',JSON.stringify(drafts));$('state').textContent='已保存在本机'}catch{$('state').textContent='仅本次打开有效'}}
+function values(){return Array.from($('points').children,x=>x.lastChild.value)}
+function draw(arr){
+$('points').replaceChildren()
+arr.forEach((v,i)=>{
+let label=document.createElement('label'),box=document.createElement('textarea')
+label.style='display:flex;gap:12px;align-items:center;margin:10px 0;color:#207365;font-weight:bold'
+label.textContent=String(i+1).padStart(2,'0')
+box.rows=2;box.placeholder='写下第 '+(i+1)+' 个要点';box.value=v;box.oninput=update
+label.append(box);$('points').append(label)})
+count()}
+function count(){let a=values();$('cnt').textContent='已写 '+a.filter(x=>x.trim()).length+' / '+a.length+' 个要点'}
+function update(){
+let k=id(list[pos]),a=values();drafts[k]={...drafts[k],lines:a,text:a.join('\n').trim()};count();stash()}
+function resizePoints(n){
+let a=values()
+if(n>0)a.push('')
+else if(a.length>1&&!a.at(-1).trim())a.pop()
+else return alert('仅可移除末尾空白项，至少保留一项。')
+draw(a);update()}
+function archive(){
+let k=id(list[pos]),a=values()
+drafts[k]={...drafts[k],lines:a.map(()=>''),text:'',...(a.some(x=>x.trim())?{last:a.map((v,i)=>(i+1)+'. '+(v.trim()||'（漏答）')).join('\n')}:{})};stash()}
+function again(){archive();show();$('points').firstChild.lastChild.focus()}
+function show(){
+let r=list[pos],n=rows().length,b=rows().filter(weak).length,g=rows().filter(x=>score(x)===3).length
+$('stats').textContent='共 '+n+' 题　独立答出 '+g+'　待重练 '+b+'　未测 '+(n-b-g)
+$('bar').max=n;$('bar').value=g
+$('scope').textContent='本组共 '+list.length+' 题，导出范围在重新组题后更新。'
+$('result').hidden=true;$('body').hidden=!r;let draft=r?drafts[id(r)]:null
+if(r){let a=Array(r[3]||Math.max(1,r[1].split(/[；\n]/).filter(Boolean).length,(r[1].match(/[①-⑳]/g)||[]).length)).fill('')
+if(draft?.text)a[0]=draft.text
+draw(draft?.lines||a)}
+$('previous').textContent=draft?.last||'尚无上一轮记录'
+$('state').textContent=draft?.text?'已恢复草稿':''
+$('tip').textContent=r?(pos+1)+' / '+list.length+'　'+r[2]+'　'+['未测','漏答','需提示','独立答出'][score(r)]:''
+$('q').textContent=r?r[0]:list.length?'本轮已结束，可重新组题。':'暂无符合条件的题目。'
+$('a').textContent=r?r[1]:''}
+function move(i){pos=Math.max(0,Math.min(list.length,pos+i));show()}
+function rate(v){archive();scores[id(list[pos])]=v;try{localStorage.setItem(key,JSON.stringify(scores))}catch{$('warn').textContent='无法保存进度，请在关闭前导出薄弱题。'}move(1)}
+function save(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.ics')?'text/calendar':name.endsWith(".apkg")?"application/octet-stream":'text/plain;charset=utf-8'}));a.download=course()+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\r?\n/g,'<br>').replaceAll('\t',' ')
+function out(card){
+if(!list.length)return alert('请先组题')
+save(card?'双面卡.txt':'默写母版.txt',card?'#separator:tab\n#html:true\n'+list.map(([q,a])=>esc(q)+'\t'+esc(a)).join('\n'):course()+'｜默写　日期 ____\n\n'+list.map(([q,a,i])=>i+'　'+q+'\n'+Array.from({length:Math.max(2,(a.match(/[①-⑳]/g)||[]).length,a.split(/\n|；/).filter(Boolean).length)},(_,j)=>(j+1)+'. ____________________').join('\n')+'\n自评 ____　漏点 ____').join('\n\n'))}
+function cal(){
+let t=Date.parse($('time').value+':00+08:00')
+if(!list.length||!Number.isFinite(t))return alert('请先组题并选时间')
+let fmt=x=>new Date(x).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
+let title=course().replace(/[\r\n,;\\]/g,' ')+'｜闭卷默写'
+let uid=Array.from(title).reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,0)
+let lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Exam Flow//Review//ZH','BEGIN:VEVENT','UID:'+uid+'-'+t+'@examflow.local','DTSTAMP:'+fmt(Date.now()),'DTSTART:'+fmt(t),'DTEND:'+fmt(t+1500000),'SUMMARY:'+title,'DESCRIPTION:抽测以下题号中的 2–4 题，18 分钟默写，7 分钟核对。'+list.map(x=>x[2]).join('、'),'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT10M','DESCRIPTION:'+title,'END:VALARM','END:VEVENT','END:VCALENDAR']
+save('默写.ics',lines.map(l=>l.match(/.{1,18}/gu).join('\r\n ')).join('\r\n')+'\r\n')}
+function parse(b){
+let map=new Map(),conflict=new Set(),dup=0
+for(let x of b.rows){
+if(!/填空|简答|论述|案例|名词解释/.test(x.题型))continue
+let q=String(x.题目??'').replace(/^【[^】]*】/,'').trim(),a=String(x.答案??'').trim(),k=q.replace(/\s|[？?。]/g,'')
+if(!k||!a)continue
+if(map.has(k)){if(map.get(k)[1]!==a)conflict.add(k);else dup++}
+else map.set(k,[q,a])}
+let problems=[...conflict].map(k=>map.get(k)[0]);for(let k of conflict)map.delete(k)
+return {items:[...map.values()].map(([q,a],i)=>[q,a,'Q'+(i+1)]),dup,problems}}
+async function loadFile(input){
+try{let b=JSON.parse(await input.files[0].text()),name=String(b.name||input.files[0].name||'自建课').trim()+' · 导入'
+let {items,dup,problems}=parse(Array.isArray(b)?{rows:b}:b)
+$('report').textContent='可用 '+items.length+' 题，合并 '+dup+' 条，冲突 '+problems.length+' 题。\n'+problems.join('\n')
+if(!items.length)return
+if(!Object.hasOwn(bank,name))$('c').add(new Option(name,name))
+bank[name]=items;$('c').value=name;$('m').selectedIndex=0;start()
+}catch{$('report').textContent='请检查题库 JSON 和 rows 格式。'}finally{input.value=''}}
+start()
+</script></html>
