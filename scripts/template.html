@@ -1,7 +1,7 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Exam Flow</title>
 <style>body{max-width:720px;margin:6vh auto;padding:16px;background:#f2f6f5;color:#163834;font:17px/1.7 system-ui}article{background:white;padding:24px;border-radius:20px}button,select,label{display:inline-block;padding:10px;border:1px solid #abc;border-radius:10px;background:white;margin:4px;cursor:pointer;font:inherit}label{display:block}button:hover{color:white;background:#165e55}pre,h2{white-space:pre-wrap;font:inherit}h2{font-size:22px;font-weight:bold}</style>
 <h1>Exam Flow</h1><a href="recall.html">分点默写 · Anki · 日历</a><br><select id=chapter onchange="start()"></select><button onclick="start()">顺序练习</button><button onclick="start(1)">错题重练</button><button onclick="start(2)">随机抽测</button>
-<p id=stats></p><article><h2 id=title></h2><div id=opts></div><button id=check onclick="checkAnswer()">核对答案</button><pre id=answer></pre><div id=self hidden><button onclick="mark(false)">漏答</button><button onclick="mark(true)">掌握</button></div><button id=next onclick="show(++pos)">下一题</button></article><small id=notice>错题保存在当前浏览器。抽测最多 10 题。</small>
+<p id=stats></p><article><h2 id=title></h2><div id=figures></div><div id=opts></div><button id=check onclick="checkAnswer()">核对答案</button><pre id=answer></pre><div id=self hidden><button onclick="mark(false)">漏答</button><button onclick="mark(true)">掌握</button></div><button id=next onclick="show(++pos)">下一题</button></article><small id=notice>错题保存在当前浏览器。抽测最多 10 题。</small>
 <script>
 const data=BANK_DATA,key='exam-BANK_ID',el=id=>document.getElementById(id)
 let wrong={},queue,pos
@@ -16,6 +16,16 @@ function start(mode=0){
 function stats(){el('stats').textContent='本组 '+Math.min(pos+1,queue.length)+' / '+queue.length+'　全库错题 '+Object.values(wrong).filter(Boolean).length}
 function show(){
  stats();let r=data[queue[pos]]
+ let pane=document.getElementById('figures')
+ pane.replaceChildren()
+ for(const src of r?.[7]||[]){
+   let img=new Image()
+   img.alt='题目配图 '+(pane.childElementCount+1)
+   img.style='max-width:100%;height:auto;display:block;margin:12px auto'
+   img.onerror=()=>{if(img.isConnected)img.replaceWith('配图加载失败，请跳过此题并核对来源。')}
+   img.src=src
+   pane.append(img)
+ }
  el('opts').replaceChildren();el('answer').textContent='';el('self').hidden=true
  el('check').hidden=el('next').hidden=!r
  el('title').textContent=r?r[3]+' · '+r[0]:'本组已结束或暂无题目'

@@ -1,6 +1,31 @@
 import sys,json,re,html,hashlib,csv
 from pathlib import Path
 
+import base64
+
+def figures(row, src, n):
+    paths = row.get("配图") or row.get("图片") or []
+    if isinstance(paths, str):
+        paths = [paths]
+    text = row["题目"] + " ".join(row.get("选项", [row.get(k,"") for k in "ABCDEF"]))
+    if not paths and (row.get("需图") or re.search("下图|上图|右图|左图|图中所示|如图|见图|读图|看图|下表所示|如表所示|图示所示", text)):
+        raise ValueError(f"第{n}题缺图，请核对原件并填写配图。{row.get('来源','')}")
+    root = Path(src).resolve().parent
+    images = []
+    for path in paths:
+        file = (root / path).resolve()
+        if root not in file.parents or not file.is_file():
+            raise ValueError(f"第{n}题找不到题库目录内的配图 {path}")
+        data = file.read_bytes()
+        if data.startswith(bytes.fromhex("89504e470d0a1a0a")) and data.endswith(bytes.fromhex("49454e44ae426082")):
+            fmt = "png"
+        elif data.startswith(bytes.fromhex("ffd8ff")) and data.endswith(bytes.fromhex("ffd9")):
+            fmt = "jpeg"
+        else:
+            raise ValueError(f"第{n}题配图格式异常，请使用完整 PNG 或 JPEG 文件 {path}")
+        images.append("data:image/"+fmt+";base64,"+base64.b64encode(data).decode())
+    return images
+
 def build(src,dest):
     data=json.loads(Path(src).read_text(encoding='utf8'))
     name=(data.get("name") if isinstance(data,dict) else None) or Path(src).stem
@@ -19,7 +44,9 @@ def build(src,dest):
         elif opts or t not in ('简答','论述','案例分析','名词解释','填空'):
             raise ValueError(f'第{n}题题型异常')
         key=re.sub(r'\s+',' ',q).rstrip('？?')
-        item=[q,opts,a,t,r['章节'],r.get('解析',''),r['来源']]
+        pics=figures(r,src,n)
+        key=(key,tuple(pics))
+        item=[q,opts,a,t,r['章节'],r.get('解析',''),r['来源'],pics]
         if key in bank:
             if bank[key][1:4]!=item[1:4]:
                 raise ValueError(f'第{n}题存在冲突，请核对')
@@ -37,10 +64,13 @@ def build(src,dest):
         writer=csv.writer(f,delimiter='\t')
         for i,(q,o,a,*_) in enumerate(bank.values(),1):
             if o: continue
+            if _[-1]:
+                w.write(f"{i}. 含图题，请打开 recall.html 查看并导出 APKG。\n")
+                continue
             writer.writerow([html.escape(x).replace('\n','<br>') for x in (q,a)])
             w.write(f'{i}. {q}\n'+'________________\n'*len(a.splitlines())+'自评 ____  漏点 ____\n\n')
     root=Path(__file__).parent
-    questions=[[q,a,f'Q{i}',len(a.splitlines())] for i,(q,opts,a,*_) in enumerate(bank.values(),1) if not opts]
+    questions=[[q,a,f'Q{i}',len(a.splitlines()),_[-1],hashlib.sha256(str(_[-1]).encode()).hexdigest() if _[-1] else ""] for i,(q,opts,a,*_) in enumerate(bank.values(),1) if not opts]
     payload=json.dumps({name:questions},ensure_ascii=False).replace('<',r'\u003c')
     page=(root/'recall.html').read_text(encoding='utf8').replace('bank=BANK','bank='+payload,1)
     scripts=[(root/'vendor'/file).read_text(encoding='utf8') for file in ('sql-asm.js','fflate.js')]

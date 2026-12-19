@@ -8,7 +8,7 @@ body{margin:auto;max-width:840px;padding:5vw;background:#f3f5ef;color:#183732;fo
 <div id=stats></div><progress id=bar></progress>
 <article>
 <div id=tip></div><h2 id=q></h2>
-<div id=body>
+<div id=figures></div><div id=body>
 <b id=cnt></b>　<small>按复习提纲分点，数量可调</small><div id=points></div><button onclick="resizePoints(1)">＋ 加一点</button><button onclick="resizePoints(-1)">− 减空行</button>
 <button onclick="again()">重新默写</button><small id=state></small>
 <button class=main onclick="$('result').hidden=false">翻面核对</button>
@@ -30,7 +30,7 @@ body{margin:auto;max-width:840px;padding:5vw;background:#f3f5ef;color:#183732;fo
 const bank=BANK,$=id=>document.getElementById(id),key='examflow-review1'
 let scores={},list=[],pos=0
 try{scores=JSON.parse(localStorage.getItem(key)||'{}')}catch{$('warn').textContent='无法读取本地进度'}
-const course=()=>$('c').value,rows=()=>bank[course()],id=r=>JSON.stringify([course(),r[0]]),score=r=>scores[id(r)]||0,weak=r=>[1,2].includes(score(r))
+const course=()=>$('c').value,rows=()=>bank[course()],id=r=>JSON.stringify(r[5]?[course(),r[0],r[5]]:[course(),r[0]]),score=r=>scores[id(r)]||0,weak=r=>[1,2].includes(score(r))
 for(let k of Object.keys(bank))$('c').add(new Option(k,k))
 $('c').selectedIndex=0
 function start(){
@@ -70,6 +70,16 @@ let r=list[pos],n=rows().length,b=rows().filter(weak).length,g=rows().filter(x=>
 $('stats').textContent='共 '+n+' 题　独立答出 '+g+'　待重练 '+b+'　未测 '+(n-b-g)
 $('bar').max=n;$('bar').value=g
 $('scope').textContent='本组共 '+list.length+' 题，导出范围在重新组题后更新。'
+ let pane=document.getElementById('figures')
+ pane.replaceChildren()
+ for(const src of r?.[4]||[]){
+   let img=new Image()
+   img.alt='题目配图 '+(pane.childElementCount+1)
+   img.style='max-width:100%;height:auto;display:block;margin:12px auto'
+   img.onerror=()=>{if(img.isConnected)img.replaceWith('配图加载失败，请跳过此题并核对来源。')}
+   img.src=src
+   pane.append(img)
+ }
 $('result').hidden=true;$('body').hidden=!r;let draft=r?drafts[id(r)]:null
 if(r){let a=Array(r[3]||Math.max(1,r[1].split(/[；\n]/).filter(Boolean).length,(r[1].match(/[①-⑳]/g)||[]).length)).fill('')
 if(draft?.text)a[0]=draft.text
@@ -84,6 +94,7 @@ function rate(v){archive();scores[id(list[pos])]=v;try{localStorage.setItem(key,
 function save(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.ics')?'text/calendar':name.endsWith(".apkg")?"application/octet-stream":'text/plain;charset=utf-8'}));a.download=course()+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\r?\n/g,'<br>').replaceAll('\t',' ')
 function out(card){
+if(list.some(r=>r[4]?.length))return alert('本组含图，请使用网页默写或下载 APKG 以保留配图。')
 if(!list.length)return alert('请先组题')
 save(card?'双面卡.txt':'默写母版.txt',card?'#separator:tab\n#html:true\n'+list.map(([q,a])=>esc(q)+'\t'+esc(a)).join('\n'):course()+'｜默写　日期 ____\n\n'+list.map(([q,a,i])=>i+'　'+q+'\n'+Array.from({length:Math.max(2,(a.match(/[①-⑳]/g)||[]).length,a.split(/\n|；/).filter(Boolean).length)},(_,j)=>(j+1)+'. ____________________').join('\n')+'\n自评 ____　漏点 ____').join('\n\n'))}
 function cal(){
@@ -100,6 +111,7 @@ for(let x of b.rows){
 if(!/填空|简答|论述|案例|名词解释/.test(x.题型))continue
 let q=String(x.题目??'').replace(/^【[^】]*】/,'').trim(),a=String(x.答案??'').trim(),k=q.replace(/\s|[？?。]/g,'')
 if(!k||!a)continue
+if(x.配图||x.图片||x.需图||/下图|上图|右图|左图|图中所示|如图|见图|读图|看图|下表所示|如表所示|图示所示/.test(q)){conflict.add(k);map.set(k,[q+'（图题请用 build.py 构建）',a]);continue}
 if(map.has(k)){if(map.get(k)[1]!==a)conflict.add(k);else dup++}
 else map.set(k,[q,a])}
 let problems=[...conflict].map(k=>map.get(k)[0]);for(let k of conflict)map.delete(k)
@@ -107,7 +119,7 @@ return {items:[...map.values()].map(([q,a],i)=>[q,a,'Q'+(i+1)]),dup,problems}}
 async function loadFile(input){
 try{let b=JSON.parse(await input.files[0].text()),name=String(b.name||input.files[0].name||'自建课').trim()+' · 导入'
 let {items,dup,problems}=parse(Array.isArray(b)?{rows:b}:b)
-$('report').textContent='可用 '+items.length+' 题，合并 '+dup+' 条，冲突 '+problems.length+' 题。\n'+problems.join('\n')
+$('report').textContent='可用 '+items.length+' 题，合并 '+dup+' 条，待核对 '+problems.length+' 题。\n'+problems.join('\n')
 if(!items.length)return
 if(!Object.hasOwn(bank,name))$('c').add(new Option(name,name))
 bank[name]=items;$('c').value=name;$('m').selectedIndex=0;start()

@@ -12,13 +12,21 @@ let did=parseInt((await hash(name)).slice(0,12),16),now=Math.floor(Date.now()/10
 deck.id=did;deck.name=name;model.did=did;model.id=1929876215;model.name='Exam Flow 整题双面'
 db.run('delete from cards;delete from notes;vacuum')
 db.run('update col set models=?,decks=?',[JSON.stringify({[model.id]:model}),JSON.stringify({1:decks[1],[did]:deck})])
-let i=0
-for(let [q,a,num] of group){
-let guid=(await hash(JSON.stringify([name,q]))).slice(0,16),nid=now*1000+i++
-db.run('insert into notes values(?,?,?,?,?,?,?,?,?,?,?)',[nid,guid,model.id,now,-1,'',[esc(q),esc(a)].join('\x1f'),q,parseInt((await hash(q)).slice(0,8),16),0,''])
+let i=0,media={},files={}
+for(let [q,a,num,,pics,imageId] of group){
+let front=esc(q)
+for(let src of pics||[]){
+ let file=(await hash(src))+(src.startsWith('data:image/png')?'.png':'.jpg')
+ let slot=Object.keys(media).length
+ media[slot]=file
+ files[slot]=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0))
+ front+='<br><img src="'+file+'">'
+}
+let guid=(await hash(JSON.stringify(imageId?[name,q,imageId]:[name,q]))).slice(0,16),nid=now*1000+i++
+db.run('insert into notes values(?,?,?,?,?,?,?,?,?,?,?)',[nid,guid,model.id,now,-1,'',[front,esc(a)].join('\x1f'),q,parseInt((await hash(q)).slice(0,8),16),0,''])
 db.run('insert into cards values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[nid,nid,did,0,now,-1,0,0,i,0,0,0,0,0,0,0,0,''])
 }
-return fflate.zipSync({'collection.anki2':db.export(),media:fflate.strToU8('{}')})
+return fflate.zipSync({'collection.anki2':db.export(),...files,media:fflate.strToU8(JSON.stringify(media))})
 }finally{db.close()}}
 async function downloadDeck(btn){
 btn.disabled=true
